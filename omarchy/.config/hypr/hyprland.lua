@@ -459,6 +459,16 @@ local function dock_reserve(monitor, left)
   })
 end
 
+-- Games float at full screen size (CS2 does it itself), and floating windows ignore
+-- the reserved strip, so on the dock's monitor they are tiled into the rest instead.
+local function dock_tile_games(monitor_name)
+  for _, window in ipairs(hl.get_windows()) do
+    if fo_is_game(window) and window.floating and window.monitor and window.monitor.name == monitor_name then
+      hl.dispatch(hl.dsp.window.float({ action = "off", window = "address:" .. window.address }))
+    end
+  end
+end
+
 local function dock_place(window)
   local monitor = window.monitor
   local width_logical = monitor.width / monitor.scale
@@ -472,6 +482,7 @@ local function dock_place(window)
   hl.dispatch(hl.dsp.window.resize({ x = width, y = math.floor(height_logical - top - dock_gap), window = address }))
   hl.dispatch(hl.dsp.window.move({ x = monitor.position.x + dock_gap, y = monitor.position.y + top, window = address }))
   dock_reserve(monitor, width + dock_gap)
+  dock_tile_games(monitor.name)
 end
 
 -- Global so `hyprctl eval` can dock a window by address without focusing it.
@@ -503,6 +514,15 @@ hl.on("window.close", function(window)
   if is_docked or (not docked and window.monitor.reserved.left > 0) then
     dock_reserve(window.monitor, 0)
   end
+end)
+
+-- A game floats itself a moment after it opens, so the check waits for that.
+hl.on("window.open", function(window)
+  if not fo_is_game(window) then return end
+  hl.timer(function()
+    local docked = dock_window()
+    if docked then dock_tile_games(docked.monitor.name) end
+  end, { timeout = 2000, type = "oneshot" })
 end)
 
 hl.on("window.fullscreen", function(window)
