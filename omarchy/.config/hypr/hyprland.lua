@@ -360,21 +360,65 @@ end)
 -- window of the app cannot pop the workspace open and dim the screen.
 -- hooks.on_show runs on every show of a running app, hooks.on_hide on every hide.
 -- hooks.match adds fields to the window-rule match (e.g. a title exclusion).
--- The window rule sizes a pop-over once, against the whole monitor. Each show refits it
--- into the area the bar and the stream dock leave free, so it follows docking.
-local function popover_fit(window)
+-- The window rule sizes a pop-over once, against the whole monitor. Each show, and each
+-- new window, fits it into the area the bar and the stream dock leave free, so it follows
+-- docking. The fractions of that area the window covers are written to a file per
+-- pop-over on every press of its key and when the window closes, and each fit reads
+-- them, so a resize or a move outlives the window, a reload and a reboot.
+local popover_area_fitted = {} -- by window address: the free area of the last fit
+local popover_name_by_class = {}
+
+local function monitor_area_free(monitor)
+  return {
+    x = monitor.position.x + monitor.reserved.left,
+    y = monitor.position.y + monitor.reserved.top,
+    width = monitor.width / monitor.scale - monitor.reserved.left,
+    height = monitor.height / monitor.scale - monitor.reserved.top,
+  }
+end
+
+local function popover_filepath_fractions(name)
+  return os.getenv("HOME") .. "/.local/state/hypr-popover-" .. name
+end
+
+local function popover_remember(name, window)
+  if not (window.monitor and window.workspace and window.workspace.name == "special:" .. name) then return end
+  -- NOTE: a reload empties popover_area_fitted; the monitor's free area stands in, and is the fitted one unless the dock changed since
+  local fitted = popover_area_fitted[window.address] or monitor_area_free(window.monitor)
+  local file = assert(io.open(popover_filepath_fractions(name), "w"))
+  file:write(string.format(
+    "%.6f %.6f %.6f %.6f\n",
+    (window.at.x - fitted.x) / fitted.width,
+    (window.at.y - fitted.y) / fitted.height,
+    window.size.x / fitted.width,
+    window.size.y / fitted.height
+  ))
+  file:close()
+end
+
+local function popover_fit(name, window)
   local monitor
   for _, candidate in ipairs(hl.get_monitors()) do
     if candidate.focused then monitor = candidate end
   end
   if not monitor then return end
-  local width = monitor.width / monitor.scale - monitor.reserved.left
-  local height = monitor.height / monitor.scale - monitor.reserved.top
+  local left, top, width, height = 0.02, 0.03, 0.96, 0.94
+  local file = io.open(popover_filepath_fractions(name), "r")
+  if file then
+    left, top, width, height = file:read("n", "n", "n", "n")
+    file:close()
+  end
+  local area = monitor_area_free(monitor)
+  popover_area_fitted[window.address] = area
   local address = "address:" .. window.address
-  hl.dispatch(hl.dsp.window.resize({ x = math.floor(width * 0.96), y = math.floor(height * 0.94), window = address }))
+  hl.dispatch(hl.dsp.window.resize({
+    x = math.floor(area.width * width + 0.5),
+    y = math.floor(area.height * height + 0.5),
+    window = address,
+  }))
   hl.dispatch(hl.dsp.window.move({
-    x = math.floor(monitor.position.x + monitor.reserved.left + width * 0.02),
-    y = math.floor(monitor.position.y + monitor.reserved.top + height * 0.03),
+    x = math.floor(area.x + area.width * left + 0.5),
+    y = math.floor(area.y + area.height * top + 0.5),
     window = address,
   }))
 end
@@ -383,6 +427,9 @@ local function popover_toggle(name, class, launch, hooks)
   local special = hl.get_workspace("special:" .. name)
   local window = hl.get_windows({ class = class })[1]
   local showing = special and special.visible
+  if window then
+    popover_remember(name, window)
+  end
   if not window then
     if not showing then
       hl.exec_cmd(launch)
@@ -397,13 +444,29 @@ local function popover_toggle(name, class, launch, hooks)
   end
   hl.dispatch(hl.dsp.workspace.toggle_special(name))
   if window and not showing then
-    popover_fit(window)
+    popover_fit(name, window)
   end
 end
+
+hl.on("window.open", function(window)
+  local name = window and popover_name_by_class[window.class]
+  if name and window.workspace and window.workspace.name == "special:" .. name then
+    popover_fit(name, window)
+  end
+end)
+
+hl.on("window.close", function(window)
+  if not window then return end
+  local name = popover_name_by_class[window.class]
+  if name then popover_remember(name, window) end
+  -- NOTE: a later window can get the same address, and must not inherit this one's fit
+  popover_area_fitted[window.address] = nil
+end)
 
 local function popover(keys, description, class, launch, hooks)
   hooks = hooks or {}
   local name = description:lower():gsub("%s+", "-")
+  popover_name_by_class[class] = name
   local match = { class = "^" .. class:gsub("%.", "\\.") .. "$" }
   for key, value in pairs(hooks.match or {}) do
     match[key] = value
