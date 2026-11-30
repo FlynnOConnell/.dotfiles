@@ -13,6 +13,12 @@ want=1
 step=${2:-100}
 address=${3:-$(hyprctl activewindow -j | jq -r '.address')}
 
+dock=$(hyprctl clients -j | jq -r '.[] | select(.tags | index("stream-dock")) | .address')
+if [[ $address == "$dock" ]]; then
+  hyprctl eval "fo_dock_resize($((want * step)))" >/dev/null
+  exit
+fi
+
 width() { hyprctl clients -j | jq --arg address "$address" '.[] | select(.address == $address) | .size[0]'; }
 resize() { hyprctl dispatch "hl.dsp.window.resize({ window = \"address:$address\", x = $1, y = 0, relative = true })" >/dev/null; }
 
@@ -25,4 +31,6 @@ elif ((change == 0)); then
   resize $((-step))
   change=$(($(width) - before))
   ((change * want < 0)) && resize "$step"
+  # NOTE: a lone column fills the space beside the stream dock and cannot resize, so the dock gives way instead
+  ((change == 0)) && [[ -n $dock ]] && hyprctl eval "fo_dock_resize($((-want * step)))" >/dev/null
 fi

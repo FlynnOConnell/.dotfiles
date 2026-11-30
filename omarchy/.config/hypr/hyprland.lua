@@ -491,11 +491,9 @@ local function dock_tile_games(monitor_name)
   end
 end
 
-local function dock_place(window)
+local function dock_place(window, width)
   local monitor = window.monitor
-  local width_logical = monitor.width / monitor.scale
   local height_logical = monitor.height / monitor.scale
-  local width = math.floor(width_logical / 3)
   local top = monitor.reserved.top + dock_gap
   local address = "address:" .. window.address
   hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", window = address }))
@@ -521,13 +519,22 @@ function fo_dock_toggle(window)
   window = window or hl.get_active_window()
   if not window then return end
   hl.dispatch(hl.dsp.window.tag({ tag = "+" .. dock_tag, window = "address:" .. window.address }))
-  dock_place(window)
+  dock_place(window, math.floor(window.monitor.width / window.monitor.scale / 3))
+end
+
+-- Widens the dock by delta pixels (negative narrows it); window-resize calls it for
+-- SUPER+LEFT/RIGHT on the dock, or on a window that cannot be resized beside it.
+function fo_dock_resize(delta)
+  local docked = dock_window()
+  if not docked then return end
+  local width_logical = docked.monitor.width / docked.monitor.scale
+  dock_place(docked, math.max(320, math.min(width_logical - 640, docked.size.x + delta)))
 end
 
 o.bind("SUPER + ALT + D", "Dock window as a stream on the left / undock", function() fo_dock_toggle() end)
 
 local docked_on_load = dock_window()
-if docked_on_load then dock_place(docked_on_load) end
+if docked_on_load then dock_place(docked_on_load, docked_on_load.size.x) end
 
 hl.on("window.close", function(window)
   local docked = dock_window()
