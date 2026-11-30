@@ -454,6 +454,29 @@ had to remove.
 - Show change by making the picture react: morph the trace, move the boxed segment into its zoom, and let the
   number count along with the morph. Never fade one value out and another in.
 
+##### Labels name things by identifier
+
+Corrections of 2026-11-21 on the masknmf figure 4 hotspot and leak figures, after the user had to ask for relabels
+again and again. Left is what was cut, right is what stayed.
+
+| cut | kept |
+|-----|------|
+| "masknmf cell", "its miniALI match", "unmatched miniALI cell" | "1", "1a", "1b", each in its method's colour |
+| "At leak spikes", "At masknmf cell's spikes" | "1b spikes", "1a spikes" |
+| "spikes masknmf has" | "masknmf only" |
+| "Amol's", "ours" | "min_brightness 0.3", "min_brightness 0.05" |
+| "Cell index" over component numbers 1404, 1494 | "Cell" over 1, 1a; the indices go in the report |
+
+- Give every object in a panel a short identifier (1, 2, 1a, A) drawn in its group's colour. One legend says what
+  the colours are ("masknmf", "miniALI"). Name a condition by the identifier of what defines it ("1b spikes").
+- A label never describes a relationship. No possessives (its, cell's, masknmf's), no relational words (match,
+  unmatched, partner, own, other, neighbour), no leading prepositions (At, On, From), no terms coined in the
+  analysis code (leak, host, piece, union member).
+- A label is one to three words. Test before rendering: would it appear in a Nature Methods figure, and does a
+  reader who has never seen the code know what it names? If not, give the thing an identifier and define it in the
+  legend or the report.
+- Name runs by the setting compared, never by who made them.
+
 #### Statements, not labels
 
 Write the fact, never the slot for it. A heading, docstring, comment, caption or summary is a declarative sentence
