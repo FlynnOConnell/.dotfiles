@@ -430,3 +430,84 @@ popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_mac
 popover("SUPER + SHIFT + W", "Notes", "md.obsidian.Obsidian", "quick-note", { on_show = "quick-note", on_hide = "repo-sync" })
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
 o.window({ class = "^md\\.obsidian\\.Obsidian$" }, { tag = "-default-opacity", opacity = "1 1" })
+
+-- Stream dock (SUPER+ALT+D): the focused window (a stream, a video) floats, pinned on
+-- every workspace, in a full-height strip down the left third of its monitor, and the
+-- monitor reserves that strip so tiled windows fit in the rest. Again to undock. A
+-- window that goes fullscreen on that monitor is maximized instead, inside the rest;
+-- the game must accept a window smaller than the screen. The strip is set on the
+-- monitor rule, which every reload resets, so this block re-applies it on each load.
+local dock_tag = "stream-dock"
+local dock_gap = 10
+
+local function dock_window()
+  for _, window in ipairs(hl.get_windows()) do
+    for _, tag in pairs(window.tags) do
+      if tag == dock_tag then return window end
+    end
+  end
+end
+
+local function dock_reserve(monitor, left)
+  -- NOTE: hl.monitor replaces the whole rule, so mode, position and scale go back in with it
+  hl.monitor({
+    output = monitor.name,
+    mode = string.format("%dx%d@%.2f", monitor.width, monitor.height, monitor.refresh_rate),
+    position = string.format("%dx%d", monitor.position.x, monitor.position.y),
+    scale = monitor.scale,
+    reserved_area = { left = left },
+  })
+end
+
+local function dock_place(window)
+  local monitor = window.monitor
+  local width_logical = monitor.width / monitor.scale
+  local height_logical = monitor.height / monitor.scale
+  local width = math.floor(width_logical / 3)
+  local top = monitor.reserved.top + dock_gap
+  local address = "address:" .. window.address
+  hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", window = address }))
+  hl.dispatch(hl.dsp.window.float({ action = "on", window = address }))
+  hl.dispatch(hl.dsp.window.pin({ action = "on", window = address }))
+  hl.dispatch(hl.dsp.window.resize({ x = width, y = math.floor(height_logical - top - dock_gap), window = address }))
+  hl.dispatch(hl.dsp.window.move({ x = monitor.position.x + dock_gap, y = monitor.position.y + top, window = address }))
+  dock_reserve(monitor, width + dock_gap)
+end
+
+-- Global so `hyprctl eval` can dock a window by address without focusing it.
+function fo_dock_toggle(window)
+  local docked = dock_window()
+  if docked then
+    local address = "address:" .. docked.address
+    hl.dispatch(hl.dsp.window.tag({ tag = "-" .. dock_tag, window = address }))
+    hl.dispatch(hl.dsp.window.pin({ action = "off", window = address }))
+    hl.dispatch(hl.dsp.window.float({ action = "off", window = address }))
+    dock_reserve(docked.monitor, 0)
+    return
+  end
+  window = window or hl.get_active_window()
+  if not window then return end
+  hl.dispatch(hl.dsp.window.tag({ tag = "+" .. dock_tag, window = "address:" .. window.address }))
+  dock_place(window)
+end
+
+o.bind("SUPER + ALT + D", "Dock window as a stream on the left / undock", function() fo_dock_toggle() end)
+
+local docked_on_load = dock_window()
+if docked_on_load then dock_place(docked_on_load) end
+
+hl.on("window.close", function(window)
+  local docked = dock_window()
+  if not (window and window.monitor) then return end
+  local is_docked = docked and docked.address == window.address
+  if is_docked or (not docked and window.monitor.reserved.left > 0) then
+    dock_reserve(window.monitor, 0)
+  end
+end)
+
+hl.on("window.fullscreen", function(window)
+  local docked = dock_window()
+  if not (docked and window and window.fullscreen == 2) then return end
+  if window.address == docked.address or window.monitor.name ~= docked.monitor.name then return end
+  hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:" .. window.address }))
+end)
