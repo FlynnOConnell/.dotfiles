@@ -360,6 +360,25 @@ end)
 -- window of the app cannot pop the workspace open and dim the screen.
 -- hooks.on_show runs on every show of a running app, hooks.on_hide on every hide.
 -- hooks.match adds fields to the window-rule match (e.g. a title exclusion).
+-- The window rule sizes a pop-over once, against the whole monitor. Each show refits it
+-- into the area the bar and the stream dock leave free, so it follows docking.
+local function popover_fit(window)
+  local monitor
+  for _, candidate in ipairs(hl.get_monitors()) do
+    if candidate.focused then monitor = candidate end
+  end
+  if not monitor then return end
+  local width = monitor.width / monitor.scale - monitor.reserved.left
+  local height = monitor.height / monitor.scale - monitor.reserved.top
+  local address = "address:" .. window.address
+  hl.dispatch(hl.dsp.window.resize({ x = math.floor(width * 0.96), y = math.floor(height * 0.94), window = address }))
+  hl.dispatch(hl.dsp.window.move({
+    x = math.floor(monitor.position.x + monitor.reserved.left + width * 0.02),
+    y = math.floor(monitor.position.y + monitor.reserved.top + height * 0.03),
+    window = address,
+  }))
+end
+
 local function popover_toggle(name, class, launch, hooks)
   local special = hl.get_workspace("special:" .. name)
   local window = hl.get_windows({ class = class })[1]
@@ -377,6 +396,9 @@ local function popover_toggle(name, class, launch, hooks)
     hl.exec_cmd(hooks.on_show)
   end
   hl.dispatch(hl.dsp.workspace.toggle_special(name))
+  if window and not showing then
+    popover_fit(window)
+  end
 end
 
 local function popover(keys, description, class, launch, hooks)
