@@ -295,7 +295,10 @@ o.bind("SUPER + N", "Markdown preview from nvim: show / hide", markdown_preview.
 
 -- games open on workspace 4: CS2 (native) and Proton games (steam_app_<id>).
 -- Fullscreen games and Chrome (xCloud) hold off the screensaver: controller input doesn't count as activity.
-o.window({ class = "^(cs2|steam_app_[0-9]+)$" }, { workspace = "4", idle_inhibit = "fullscreen" })
+-- render_unfocused keeps a game drawing at render_unfocused_fps while its workspace is hidden: otherwise it
+-- gets no frame callbacks, blocks on vsync and freezes (PGA TOUR 2K23 did, 2026-12-02).
+o.window({ class = "^(cs2|steam_app_[0-9]+)$" }, { workspace = "4", idle_inhibit = "fullscreen", render_unfocused = true })
+hl.config({ misc = { render_unfocused_fps = 60 } })
 o.window({ class = "^google-chrome$" }, { idle_inhibit = "fullscreen" })
 
 -- No window gets focus just by asking for it (Omarchy's default says yes). The
