@@ -299,6 +299,10 @@ o.bind("SUPER + N", "Markdown preview from nvim: show / hide", markdown_preview.
 -- gets no frame callbacks, blocks on vsync and freezes (PGA TOUR 2K23 did, 2026-12-02).
 o.window({ class = "^(cs2|steam_app_[0-9]+)$" }, { workspace = "4", idle_inhibit = "fullscreen", render_unfocused = true })
 hl.config({ misc = { render_unfocused_fps = 60 } })
+-- PGA TOUR 2K23/2K25 size themselves to the screen without asking for fullscreen, so they came up tiled at
+-- 5055x2130: idle_inhibit = "fullscreen" never held off the screensaver, and Steam's overlay (made at
+-- 5120x2160) froze on Shift+Tab (2026-12-03). With the stream dock up, window.fullscreen maximizes them instead.
+o.window({ class = "^steam_app_(1588010|2385530)$" }, { fullscreen = true })
 o.window({ class = "^google-chrome$" }, { idle_inhibit = "fullscreen" })
 
 -- No window gets focus just by asking for it (Omarchy's default says yes). The
