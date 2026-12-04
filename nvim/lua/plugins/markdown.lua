@@ -6,6 +6,7 @@
 -- current; SUPER+N switches between editor and preview from either side,
 -- <leader>cp shows it from nvim.
 local dir_css = vim.fn.stdpath("config") .. "/markdown-preview"
+local dir_vault = vim.fn.expand("~/repos/arctic-lake/")
 
 local function show_preview()
   require("config.markdown_preview").show()
@@ -13,6 +14,19 @@ end
 
 return {
   { "MeanderingProgrammer/render-markdown.nvim", enabled = false },
+  {
+    "mfussenegger/nvim-lint",
+    opts = {
+      linters = {
+        -- notes in the vault are not held to markdownlint's rules
+        ["markdownlint-cli2"] = {
+          condition = function(ctx)
+            return not vim.startswith(ctx.filename, dir_vault)
+          end,
+        },
+      },
+    },
+  },
   {
     "iamcco/markdown-preview.nvim",
     ft = "markdown",

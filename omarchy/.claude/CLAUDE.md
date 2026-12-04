@@ -255,6 +255,24 @@ making an environment per repo is never the answer.
 - Never run `uv sync`, `uv venv`, `uv run` or `python -m venv`. Each of those makes or rewrites an environment.
 - No `PYTHONPATH` to point at a checkout. Install the checkout instead, so the same command works everywhere.
 
+#### One GPU job at a time
+
+Other agent sessions use the same GPU. A run that starts while another is computing dies with `CUDA out of memory`
+(three cases in `~/agent_assets/masknmf-toolbox/20261130_gpu-run-timings/artifacts/REPORT.md`).
+
+- Every command that computes on the GPU runs under the lock: `flock ~/.cache/gpu.lock <command>`. That covers a
+  masknmf or suite2p run, a pipeline script, `jupyter nbconvert --execute`, GPU tests and a grid search. A second
+  command waits until the first exits.
+- Launch it in the background: the wait for the lock counts against a foreground command's timeout.
+- Take the lock once, around the outermost command. A second `flock` on it inside a locked command waits forever.
+- Your own runs go one after another inside one locked command. Three masknmf workers sharing the GPU each ran 2.7x
+  slower than one alone, so parallel workers save no time.
+- `lslocks | grep gpu.lock` shows the holder. Never kill another session's job and never run without the lock because
+  the wait is long; tell the user what holds it.
+- Viewers, JupyterLab kernels and anything left open stay outside the lock and still hold GPU memory. On an
+  out-of-memory error under the lock, read `nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv` and
+  report the process instead of retrying.
+
 #### Getting code into the environment
 
 With the environment active, in this order:
@@ -298,13 +316,26 @@ the environment, each installed checkout with its branch and commit, and the run
 and serves `http://localhost:8787/` (tailnet: `https://pml-w1.tail0ea452.ts.net/`). Nothing has to be
 registered: every `agent_assets/<A>/<YYYYMMDD_slug>/` topic and masknmf run folder appears on its own.
 The site is one web app: lists at `/app/#/runs`, `/app/#/project/<key>`, `/app/#/topics?q=word` (the `.html` addresses below redirect to them), a record at `/r/<id>`, its folders and markdown files under `/r/<id>/`. A report edit shows on reload; a new file shows after the next scan.
-The index lists the projects as a tree (status, people, next task) and then topics, newest first; pipeline runs have their own page (`/runs.html`), one fold per dataset.
-A project is a folder note under `~/repos/arctic-lake/projects/` (`subcellular/subcellular.md`, subproject `subcellular/ca1-voltage/ca1-voltage.md`) with `category = "project"`, `status`, `people` and `data` in its `runhub.toml`; its page `project-<key>.html` shows the note, then the decks, topics, runs, datasets and documents that name it. `## Now` checkboxes in the note are its tasks.
+The index lists the projects as a tree (mandate rows served, people, newest result) and then topics, newest first; pipeline runs have their own page (`/runs.html`): the open viewers with a stop button each, then one tree of the folders under the run roots, newest first, with the last day's branches unfolded. A masknmf run folder is a row, and so is any folder directly holding a file of a supported type (npy tif tiff json zarr nwb mesc h5 hdf5 bin png jpg mp4 avi csv npz pkl).
+A project is a folder note under `~/repos/arctic-lake/projects/` (`subcellular/subcellular.md`, subproject `subcellular/ca1-voltage/ca1-voltage.md`) with `category = "project"` in its `runhub.toml` and the keys `goal`, `status`, `outcome`, `due`, `serves`, `people`, `repos`, `tool`. Its page `/app/#/project/<key>` shows those as chips, the open `## Now` tasks with a box that ticks one, then results, decks, datasets, runs and the note. At most 5 open tasks per note; `[~]` marks the one in progress.
+`serves = ["grant/aim1"]` names rows of `~/repos/arctic-lake/mandates.toml` (the grants and the PI's brief); a subproject without the key serves its parent's rows, and `/app/#/mandates` lists each row with its projects and topics. `people = ["flynn", "asako"]` are keys of `~/repos/arctic-lake/people.toml`, which are also the allowed person tags. `/app/#/person/<key>` gathers a person's projects, tasks, tagged topics, decks, datasets and runs; tag a topic with the person it was made for.
+A topic names the one project it advances (two when it serves two deliverables). A tool, a person or a dataset is a tag, never a project: a project with `tool = "masknmf"` lists every topic tagged `masknmf` on its own.
+A run or a data folder belongs to the deepest dataset (a folder with a `dataset.toml`) that holds its input file, else its own folder. Put `project` and `experimenter` in the `dataset.toml` of a recording folder and every run on it is filed.
 Notes from the vault `~/repos/arctic-lake` (one folder note `<name>/<name>.md` per folder, `runhub.toml` beside it) list on `/notes.html`; `runhub check <note folder>` lints one the same way.
 `/literature.html` lists every record of category `literature`, wherever it lives: one folder per paper or talk in `~/repos/literature`
 (`<name>/<name>.md`, `runhub.toml`, `slides.html`), plus the vault's literature notes. A `review` tag files one under Reviews.
 A card shows the note's `# ` title, `authors = "First / Last"` and `type = "article"` or `"review"` from `runhub.toml`, then the line after the title: one short sentence on the goal and one on the key findings, 160 characters together.
 When a paper has both a deck and a note, `reading_note = "<record id>"` in the deck's `runhub.toml` links the note from the deck's card and hides its own card.
+`/decks.html` lists every slide deck of every topic and note, one row per deck, newest first: a `slides.html`, a `<name>_slides.html`, any html page that loads reveal.js, or a `.pptx`. A click on a column heading sorts, and chips narrow to a kind or a project.
+A deck's kind is `deck = "benchmark"`, `"paper"` or `"project"` in the `runhub.toml` of its topic or note. Without the key, a journal club or a literature article is a paper, a `benchmark` tag or a `benchmarking` project makes a benchmark, and the rest are project decks. Give each deck its own `<title>`: it is the name on the page, and two decks with one title list as a deck and its copy.
+
+Search: `/app/#/search?q=spine` searches the text of every report, section by section, and shows each matching section with the figures it embeds,
+then the images whose alt text, caption, report heading or file name match. "spine" also finds "spines". The topics and images pages filter by the same text.
+`runhub find <words>` prints the matching sections with their links.
+
+Before starting a topic, run `runhub find <words>` for the question. When a topic already covers it, add a `##` section to that topic's `REPORT.md`
+instead of making a new topic. A topic made to answer one question (a check, a proof for the user, a one-off figure) gets `lifetime = "scratch"`
+in its `runhub.toml`: it stays off the lists and out of the search until the page's `scratch` chip is on, and the user keeps the ones worth keeping.
 
 Before finishing a topic, run `runhub check <topic dir>` and fix every `FIX` line; end the report with the link it prints.
 It checks these, and the page needs them:
@@ -314,25 +345,38 @@ It checks these, and the page needs them:
 
       category = "analysis"      # or "development" (code, tooling, pages)
       goal = "Decide whether vnoiser replaces masknmf for Asako's ASAP7 recordings."
-      tags = ["asako", "CA1", "voltage"]   # experimenter, brain region, indicator, dataset
-      project = "subcellular/ca1-voltage"  # a folder under arctic-lake/projects/; a list when it serves several
+      tags = ["asako", "CA1", "voltage"]   # only values of ~/repos/arctic-lake/vocabulary.toml; `runhub vocab` lists them
+      project = "subcellular/ca1-voltage"  # a folder under arctic-lake/projects/: the one project the topic advances
+      lifetime = "scratch"                 # only for a topic made to answer one question; leave the line out otherwise
 
-  Tags are free words people will search for. The project files the topic on that project's page; `runhub check` lists the keys.
+  A tag is an allowed value of `~/repos/arctic-lake/vocabulary.toml`, which has one table per facet (region, signal, indicator, structure, microscope,
+  tool, method, person, dataset, output; the person values are the keys of `people.toml`); the topics page has a row of chips per facet. `runhub check` fails on any other tag and names the nearest allowed one.
+  Give one tag per facet that applies. Do not invent tags to describe the content: the report's text is searched in full. Add a value to the file only
+  when people will filter by it, such as a new dataset or indicator.
+  The project files the topic on that project's page; `runhub check` lists the keys and fails on more than two (a list of two is for a topic that serves two deliverables).
   `runhub note <id> --category analysis --goal "..." --tag asako --project subcellular/ca1-voltage` writes the same file;
-- `artifacts/REPORT.md` is the entry point: question, answer, and every figure and movie embedded where it is discussed, with relative links: `![](figures/a.png)`, and `![](movies/a.mp4)` renders as a player. Supporting panels go in a `<div class="thumbs">` block with one `<img src="figures/b.png">` per line (markdown images are not read inside html): a sideways-scrolling row of thumbnails that open full size, so only the main figures take the full width. `runhub check` fails on an image or movie under `artifacts/` the report does not embed. Save figures as png (a pdf beside a png of the same name is not shown). Markdown renders as a page;
+- `artifacts/REPORT.md` is the entry point: question, answer, and every figure and movie embedded where it is discussed. It is written as tables and one-line bullets only, with no paragraphs: the answer is the first one to three bullets under the title, and anything with two or more attributes per item is a table. Figures and movies take relative links: `![spine dF/F, cell 3](figures/a.png)`, and `![](movies/a.mp4)` renders as a player. The words in the brackets are the image's alt text: a few words saying what it shows. The image search reads it with the heading the image sits under and the text that follows it, and `runhub check` fails on an image without one (in html, `<img alt="..." src="...">`). Supporting panels go in a `<div class="thumbs">` block with one `<img src="figures/b.png">` per line (markdown images are not read inside html): a sideways-scrolling row of thumbnails that open full size, so only the main figures take the full width. `runhub check` fails on an image or movie under `artifacts/` the report does not embed. Save figures as png (a pdf beside a png of the same name is not shown). Markdown renders as a page;
 - the `#`, `##` and `###` headings of `REPORT.md` are listed in a sidebar on the record page, the current one marked, and a click jumps to it (a `sections` button on a narrow screen); a report with three or more headings gets one, and so does any markdown page or project note. To put several analyses in one place, write one report with a `##` per analysis and `###` under it. A heading's link is `/r/<id>#s-<its words joined by hyphens>`;
 - every png, jpg, gif, html, md, pdf and mp4 anywhere under the topic (up to eight levels, zarr stores included) is on its record page `/r/<id>`: pages as buttons at the top, then one scrolling row of every image and movie, where a click goes to the file's place in the report (a file the report leaves out has a dashed border), then `REPORT.md` inline. A record with no report shows one gallery with the folder in the caption instead. Click an image in the report or gallery to view full size, arrow keys to step through, a pen to draw on for presenting;
 - a notebook goes in `artifacts/notebooks/` as `YYYYMMDD_<slug>.ipynb`. Its `▶` button on the record page opens it in the hub's JupyterLab (`https://pml-w1.tail0ea452.ts.net/jupyter/`, kernel `~/envs/pml/.venv`), where the user runs, edits and saves it from any tailnet device; `/notebooks.html` lists every notebook and `/r/<id>/<path>.ipynb` shows one with its saved outputs. Save it executed, with figures embedded, so that view shows the result. Paths inside it are absolute or relative to the notebook's own folder, which is the kernel's working directory;
 - a pipeline run a topic uses is listed on the topic's page and marked "used by" on the runs page. Link them by launching through `runhub run ... --topic <topic dir>` (or `export RUNHUB_TOPIC=<topic dir>`), by naming the run folder (`20261027T025609_two-photon-calcium`) in `MEMORIES.md` or `REPORT.md`, or afterwards with `runhub note <run id> --topic <topic dir>`. Runs nobody links stay on the runs page only;
-- `/recent.html` lists the 100 most recently modified topics, notes and datasets, newest first, each with the file that changed; chips narrow it to today, yesterday or this week, a kind or a project. An item's time is its newest file's, and `runhub.toml` edits do not move it;
+- `/recent.html` lists the 100 most recently modified topics, notes and datasets, newest first, each with the file that changed; chips narrow it to today, yesterday or this week, a kind or a project, and `by project` groups the last 7 days under their project. An item's time is its newest file's, and `runhub.toml` edits do not move it;
 - `/media.html` is one filterable gallery of every image on the host, newest topic first; `/r/<id>/artifacts/<sub>/` browses a folder with the same gallery.
 
 Archiving: the page's "archive" button (or `runhub archive <id>`) moves an item's folder to `_archive/` beside
 its scan root and hides it; `runhub restore <id>` or the archived list at the page bottom brings it back.
 Deleting a folder by hand drops its record on the next scan.
 
+Renaming a topic: a record's id comes from its folder's path, so a renamed folder gets a new id. Put the id it had in the folder's `runhub.toml`
+as `formerly = ["<old id>"]` (a topic merged into another adds its id to the other's list): `/r/<old id>` and every file link under it then
+redirect to the record as it is now, and every command that takes an id (`runhub share`, `note`, `archive`) accepts the old one.
+
+Scratch topics: the `scratch` button on a topic's row, card or page (or `runhub note <id> --lifetime scratch`) writes `lifetime = "scratch"` into its
+`runhub.toml`, and `keep` (`--lifetime keep`) removes it. `runhub archive --scratch --days 7` lists the scratch topics untouched for a week and, with `--yes`,
+archives them. Nothing is archived or deleted on its own.
+
 Viewers: a results file (`.hdf5`) on the recent page, in a record's file list or in a folder listing has one button per viewer
-(`demixing`, `classification`, `masknmf`) and a `browser` link to the Studio; `.tif`, `.mesc`, `.h5` and `.bin` files get `studio`. A button
+(`demixing`, `classification`, `masknmf`) and two links streamed to the browser, `studio in browser` and `masknmf in browser` (`masknmf serve` at `/masknmf/`, whose `files` badge returns to the list of results files and open viewers, each with a stop button); `.tif`, `.mesc`, `.h5` and `.bin` files get `studio`. A button
 opens the file on the host's desktop from the viewer env `~/.cache/runhub/envs/viewers/.venv`, which holds `pml_utilities` and `masknmf`
 installed from a git branch each. `/viewers.html` shows the branch and installed commit, switches a branch and reinstalls;
 `runhub viewers` lists the same, `runhub viewers branch <package> <branch>` switches, `runhub viewers sync` installs the newest commits
@@ -344,7 +388,7 @@ server picks the change up on its next pass. `runhub why <folder>` lists the che
 marks the one it fails. A folder reached through a symlink is indexed only when its target is not indexed by its real path.
 
 Commands: `runhub status`, `runhub scan` (refresh now instead of waiting), `runhub ls <words>` (find the
-id), `runhub share <id>` (print the short link). Curation: `runhub note <id> --category analysis --goal "..." --tag t --untag u --project <key> --note "..."`.
+id), `runhub find <words>` (search the reports), `runhub vocab` (the allowed tags, and the tags in use that are not among them), `runhub share <id>` (print the short link). Curation: `runhub note <id> --category analysis --goal "..." --tag t --untag u --project <key> --lifetime scratch --note "..."`.
 Filtering the page: `?q=<word>` in the URL, the category links above the table, or click any chip.
 Pipeline launching at pinned versions: `runhub run <name>@<channel> --dir <run> --topic <topic dir> -- <cmd>`; see
 `pipelines/README.md` in the repo.
@@ -389,7 +433,7 @@ A report is news. The principles that newswriters have developed over years appl
 ##### Core Structural Rules
 * Inverted Pyramid: Put the most important information at the top, followed by supporting details in order of decreasing importance.
 * The Lead: Write a strong first sentence (the lead) that captures the core facts (who, what, when, where, why).
-* Simple Paragraphs: Compress ideas into short paragraphs, one or two sentences each, for fast, easy reading. Open each paragraph on ground the reader already holds and move them one step forward.
+* Tables and short bullets only: A report (`REPORT.md`, a project or software note, a chat reply) has no paragraphs. Anything with two or more attributes per item is a table; everything else is a bullet of one line holding one fact. The lead is the first one to three bullets under the title.
 * Simple Sentences: One idea per sentence, with a subject and a verb.
 
 ##### Style and Tone

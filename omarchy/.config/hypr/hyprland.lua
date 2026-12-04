@@ -276,18 +276,34 @@ function markdown_preview.open(host, port, bufnr, pid_nvim)
   hl.exec_cmd("ssh -f -o BatchMode=yes -o ExitOnForwardFailure=yes -L " .. forward .. " " .. host .. " " .. hold .. " && " .. launch)
 end
 
+-- A monitor shows one special workspace at a time, so a preview shown from the
+-- notes pop-over (nvim on special:notes, SUPER+SHIFT+W) takes its place; hiding
+-- the preview puts the notes back.
+local function markdown_preview_toggle_special()
+  if markdown_preview_showing() then
+    hl.dispatch(hl.dsp.workspace.toggle_special("markdown-preview"))
+    if markdown_preview.over_notes then
+      hl.dispatch(hl.dsp.workspace.toggle_special("notes"))
+    end
+  else
+    local notes = hl.get_workspace("special:notes")
+    markdown_preview.over_notes = notes and notes.visible
+    hl.dispatch(hl.dsp.workspace.toggle_special("markdown-preview"))
+  end
+end
+
 -- the silent rule keeps a window that is still starting up from opening the
 -- workspace itself, so nvim opens it here and the window maps into view
 function markdown_preview.show()
   if not markdown_preview_showing() then
-    hl.dispatch(hl.dsp.workspace.toggle_special("markdown-preview"))
+    markdown_preview_toggle_special()
   end
 end
 
 -- hide a shown preview; show one that is running (nvim starts it)
 function markdown_preview.toggle()
   if markdown_preview_showing() or markdown_preview_has_windows() then
-    hl.dispatch(hl.dsp.workspace.toggle_special("markdown-preview"))
+    markdown_preview_toggle_special()
   end
 end
 
@@ -516,12 +532,13 @@ popover("SUPER + SHIFT + D", "Discord", "chrome-discord.com__channels_@me-Defaul
 popover("SUPER + SHIFT + A", "Home Assistant", "chrome-homeassistant.tail0ea452.ts.net__-Default", o.launch_webapp("http://homeassistant.tail0ea452.ts.net"))
 hl.unbind("SUPER + SHIFT + T")
 popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_machines-Default", o.launch_webapp("https://login.tailscale.com/admin/machines"))
--- Quick note (was: SUPER+SHIFT+W Omawrite on an empty document): today's inbox
--- note in Obsidian (quick-note). Every show re-runs it, so a new day gets its
--- own file; every hide runs repo-sync, which commits and pushes the vault.
-popover("SUPER + SHIFT + W", "Notes", "md.obsidian.Obsidian", "quick-note", { on_show = "quick-note", on_hide = "repo-sync" })
+-- Quick note (was: SUPER+SHIFT+W Omawrite on an empty document): the one running
+-- note in nvim, in a terminal started in the vault (quick-note). Every show
+-- re-runs it, so nvim is back on that file; every hide saves nvim's buffers and
+-- runs repo-sync, which commits and pushes the vault. SUPER+N is its preview.
+popover("SUPER + SHIFT + W", "Notes", "org.omarchy.notes", "quick-note", { on_show = "quick-note", on_hide = "quick-note save; repo-sync" })
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
-o.window({ class = "^md\\.obsidian\\.Obsidian$" }, { tag = "-default-opacity", opacity = "1 1" })
+o.window({ class = "^(md\\.obsidian\\.Obsidian|org\\.omarchy\\.notes)$" }, { tag = "-default-opacity", opacity = "1 1" })
 
 -- Stream dock (SUPER+ALT+D): the focused window (a stream, a video) floats, pinned on
 -- every workspace, in a full-height strip down the left third of its monitor, and the

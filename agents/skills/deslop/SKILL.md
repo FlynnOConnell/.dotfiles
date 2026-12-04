@@ -43,7 +43,7 @@ A report is news. The principles that newswriters have developed over years appl
 ### Core Structural Rules
 * Inverted Pyramid: Put the most important information at the top, followed by supporting details in order of decreasing importance.
 * The Lead: Write a strong first sentence (the lead) that captures the core facts (who, what, when, where, why).
-* Simple Paragraphs: Compress ideas into short paragraphs, one or two sentences each, for fast, easy reading. Open each paragraph on ground the reader already holds and move them one step forward.
+* Tables and short bullets only: A report (`REPORT.md`, a project or software note, a chat reply) has no paragraphs. Anything with two or more attributes per item is a table; everything else is a bullet of one line holding one fact. The lead is the first one to three bullets under the title.
 * Simple Sentences: One idea per sentence, with a subject and a verb.
 
 ### Style and Tone

@@ -22,6 +22,24 @@ making an environment per repo is never the answer.
 - Never run `uv sync`, `uv venv`, `uv run` or `python -m venv`. Each of those makes or rewrites an environment.
 - No `PYTHONPATH` to point at a checkout. Install the checkout instead, so the same command works everywhere.
 
+## One GPU job at a time
+
+Other agent sessions use the same GPU. A run that starts while another is computing dies with `CUDA out of memory`
+(three cases in `~/agent_assets/masknmf-toolbox/20261130_gpu-run-timings/artifacts/REPORT.md`).
+
+- Every command that computes on the GPU runs under the lock: `flock ~/.cache/gpu.lock <command>`. That covers a
+  masknmf or suite2p run, a pipeline script, `jupyter nbconvert --execute`, GPU tests and a grid search. A second
+  command waits until the first exits.
+- Launch it in the background: the wait for the lock counts against a foreground command's timeout.
+- Take the lock once, around the outermost command. A second `flock` on it inside a locked command waits forever.
+- Your own runs go one after another inside one locked command. Three masknmf workers sharing the GPU each ran 2.7x
+  slower than one alone, so parallel workers save no time.
+- `lslocks | grep gpu.lock` shows the holder. Never kill another session's job and never run without the lock because
+  the wait is long; tell the user what holds it.
+- Viewers, JupyterLab kernels and anything left open stay outside the lock and still hold GPU memory. On an
+  out-of-memory error under the lock, read `nvidia-smi --query-compute-apps=pid,used_memory,name --format=csv` and
+  report the process instead of retrying.
+
 ## Getting code into the environment
 
 With the environment active, in this order:
