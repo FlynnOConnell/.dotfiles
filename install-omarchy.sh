@@ -47,6 +47,7 @@ FILES=(
   .config/starship.toml
   .config/lazygit/config.yml
   .config/swayimg/init.lua
+  .config/imv/config
   .config/autostart/com.onepassword.OnePassword.desktop
   .local/share/applications/slack.desktop
   .local/bin/utsw-vpn

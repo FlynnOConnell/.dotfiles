@@ -1,0 +1,28 @@
+[binds]
+
+# Print the current image file
+<Ctrl+p> = exec lp "$imv_current_file"
+
+# Trash the current image and quit the viewer (recoverable from Trash)
+<Ctrl+x> = exec gio trash -- "$imv_current_file"; quit
+
+# Trash the current image and move to the next one
+<Ctrl+Shift+X> = exec gio trash -- "$imv_current_file"; close
+
+# Rotate the currently open image by 90 degrees
+<Ctrl+r> = exec mogrify -rotate 90 "$imv_current_file"
+
+# Edit the current image in Tensaku and quit the viewer
+<Ctrl+e> = exec tensaku-edit "$imv_current_file" & ; quit
+
+# Copy the image itself: pastes into Slack, Discord, Chrome
+<y> = exec wl-copy < "$imv_current_file"
+
+# Copy as a file: pastes into Nautilus as a copy of the file
+<Ctrl+c> = exec python3 -c 'import sys, pathlib; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$imv_current_file" | wl-copy -t text/uri-list
+
+# Copy the file's full path as text
+<Ctrl+Shift+C> = exec realpath "$imv_current_file" | wl-copy -n
+
+# Open the folder holding the image in Nautilus, with the image selected
+<Ctrl+o> = exec nautilus --select "$imv_current_file" &
