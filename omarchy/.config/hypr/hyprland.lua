@@ -56,6 +56,10 @@ if ultrawide_now then
     gaps_out = { top = 10, right = side, bottom = 10, left = side },
   })
   hl.workspace_rule({
+    workspace = "n[s:special:quake] m[" .. ultrawide_now.name .. "]",
+    gaps_out = { top = 10, right = side, bottom = 10, left = side },
+  })
+  hl.workspace_rule({
     workspace = "m[" .. ultrawide_now.name .. "] s[false]",
     layout = "master",
     layout_opts = { orientation = "center" },
@@ -390,7 +394,6 @@ end)
 -- them, so a resize or a move outlives the window, a reload and a reboot.
 local popover_area_fitted = {} -- by window address: the free area of the last fit
 local popover_name_by_class = {}
-local popover_fractions_default = {} -- by name: left, top, width, height of the free area before the first save
 
 local function monitor_area_free(monitor)
   return {
@@ -426,7 +429,7 @@ local function popover_fit(name, window)
     if candidate.focused then monitor = candidate end
   end
   if not monitor then return end
-  local left, top, width, height = table.unpack(popover_fractions_default[name] or { 0.02, 0.03, 0.96, 0.94 })
+  local left, top, width, height = 0.02, 0.03, 0.96, 0.94
   local file = io.open(popover_filepath_fractions(name), "r")
   if file then
     left, top, width, height = file:read("n", "n", "n", "n")
@@ -491,7 +494,6 @@ local function popover(keys, description, class, launch, hooks)
   hooks = hooks or {}
   local name = description:lower():gsub("%s+", "-")
   popover_name_by_class[class] = name
-  popover_fractions_default[name] = hooks.fractions
   local match = { class = "^" .. class:gsub("%.", "\\.") .. "$" }
   for key, value in pairs(hooks.match or {}) do
     match[key] = value
@@ -540,8 +542,13 @@ popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_mac
 -- runs repo-sync, which commits and pushes the vault. SUPER+N is its preview.
 popover("SUPER + SHIFT + W", "Notes", "org.omarchy.notes", "quick-note", { on_show = "quick-note", on_hide = "quick-note save; repo-sync" })
 
--- Quake terminal: a foot window that drops down over the top 40% of the screen.
-popover("SUPER + grave", "Quake", "quake", "foot --app-id=quake", { fractions = { 0, 0, 1, 0.4 } })
+-- Quake terminal: a second scratchpad holding a foot window, tiled and toggled like SUPER+S.
+-- The key starts the terminal if none is running; more terminals opened in it tile beside it.
+o.window({ class = "^quake$" }, { workspace = "special:quake silent" })
+o.bind("SUPER + grave", "Quake terminal: show / hide", function()
+  if not hl.get_windows({ class = "quake" })[1] then hl.exec_cmd("foot --app-id=quake") end
+  hl.dispatch(hl.dsp.workspace.toggle_special("quake"))
+end)
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
 o.window({ class = "^(md\\.obsidian\\.Obsidian|org\\.omarchy\\.notes)$" }, { tag = "-default-opacity", opacity = "1 1" })
 
