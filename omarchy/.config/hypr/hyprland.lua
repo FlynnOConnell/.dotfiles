@@ -390,6 +390,7 @@ end)
 -- them, so a resize or a move outlives the window, a reload and a reboot.
 local popover_area_fitted = {} -- by window address: the free area of the last fit
 local popover_name_by_class = {}
+local popover_fractions_default = {} -- by name: left, top, width, height of the free area before the first save
 
 local function monitor_area_free(monitor)
   return {
@@ -425,7 +426,7 @@ local function popover_fit(name, window)
     if candidate.focused then monitor = candidate end
   end
   if not monitor then return end
-  local left, top, width, height = 0.02, 0.03, 0.96, 0.94
+  local left, top, width, height = table.unpack(popover_fractions_default[name] or { 0.02, 0.03, 0.96, 0.94 })
   local file = io.open(popover_filepath_fractions(name), "r")
   if file then
     left, top, width, height = file:read("n", "n", "n", "n")
@@ -490,6 +491,7 @@ local function popover(keys, description, class, launch, hooks)
   hooks = hooks or {}
   local name = description:lower():gsub("%s+", "-")
   popover_name_by_class[class] = name
+  popover_fractions_default[name] = hooks.fractions
   local match = { class = "^" .. class:gsub("%.", "\\.") .. "$" }
   for key, value in pairs(hooks.match or {}) do
     match[key] = value
@@ -537,6 +539,9 @@ popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_mac
 -- re-runs it, so nvim is back on that file; every hide saves nvim's buffers and
 -- runs repo-sync, which commits and pushes the vault. SUPER+N is its preview.
 popover("SUPER + SHIFT + W", "Notes", "org.omarchy.notes", "quick-note", { on_show = "quick-note", on_hide = "quick-note save; repo-sync" })
+
+-- Quake terminal: a foot window that drops down over the top 40% of the screen.
+popover("SUPER + grave", "Quake", "quake", "foot --app-id=quake", { fractions = { 0, 0, 1, 0.4 } })
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
 o.window({ class = "^(md\\.obsidian\\.Obsidian|org\\.omarchy\\.notes)$" }, { tag = "-default-opacity", opacity = "1 1" })
 
