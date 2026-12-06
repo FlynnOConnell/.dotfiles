@@ -482,6 +482,21 @@ hl.on("window.open", function(window)
   end
 end)
 
+-- A window of another app that opens while a pop-over shows lands on that pop-over's
+-- workspace and hides with it: Steam's windows opened inside Slack's, so Steam seemed
+-- not to start (2026-12-05). Such a window goes to the monitor's regular workspace.
+local popover_names = {}
+hl.on("window.open", function(window)
+  if not (window and window.workspace and window.monitor) then return end
+  local special = window.workspace.name:match("^special:(.+)$")
+  if not (special and popover_names[special]) or popover_name_by_class[window.class] == special then return end
+  hl.dispatch(hl.dsp.window.move({
+    workspace = tostring(window.monitor.active_workspace.id),
+    follow = false,
+    window = "address:" .. window.address,
+  }))
+end)
+
 hl.on("window.close", function(window)
   if not window then return end
   local name = popover_name_by_class[window.class]
@@ -494,6 +509,7 @@ local function popover(keys, description, class, launch, hooks)
   hooks = hooks or {}
   local name = description:lower():gsub("%s+", "-")
   popover_name_by_class[class] = name
+  popover_names[name] = true
   local match = { class = "^" .. class:gsub("%.", "\\.") .. "$" }
   for key, value in pairs(hooks.match or {}) do
     match[key] = value
