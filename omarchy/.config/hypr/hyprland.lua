@@ -446,6 +446,10 @@ local function popover_fit(name, window)
     left, top, width, height = file:read("n", "n", "n", "n")
     file:close()
   end
+  -- NOTE: a remembered move can lie partly off the monitor (slack and home-assistant saved left = -0.47,
+  -- 2026-12-07), and every later show then opened half off the left edge; keep it on screen.
+  width, height = math.min(width, 1), math.min(height, 1)
+  left, top = math.max(0, math.min(left, 1 - width)), math.max(0, math.min(top, 1 - height))
   local area = monitor_area_free(monitor)
   popover_area_fitted[window.address] = area
   local address = "address:" .. window.address
