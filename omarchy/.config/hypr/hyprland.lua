@@ -568,7 +568,7 @@ end)
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
 o.window({ class = "^(md\\.obsidian\\.Obsidian|org\\.omarchy\\.notes)$" }, { tag = "-default-opacity", opacity = "1 1" })
 
--- Stream dock (SUPER+ALT+D): the focused window (a stream, a video) floats, pinned on
+-- Stream dock (SUPER+CTRL+D, which takes over omarchy's Display panel): the focused window (a stream, a video) floats, pinned on
 -- every workspace, in a full-height strip down the left third of its monitor, and the
 -- monitor reserves that strip so tiled windows fit in the rest. Again to undock. A
 -- window that goes fullscreen on that monitor is maximized instead, inside the rest;
@@ -646,7 +646,8 @@ function fo_dock_resize(delta)
   dock_place(docked, math.max(320, math.min(width_logical - 640, docked.size.x + delta)))
 end
 
-o.bind("SUPER + ALT + D", "Dock window as a stream on the left / undock", function() fo_dock_toggle() end)
+hl.unbind("SUPER + CTRL + D")
+o.bind("SUPER + CTRL + D", "Dock window as a stream on the left / undock", function() fo_dock_toggle() end)
 
 local docked_on_load = dock_window()
 if docked_on_load then dock_place(docked_on_load, docked_on_load.size.x) end
