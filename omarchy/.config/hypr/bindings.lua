@@ -319,3 +319,11 @@ end
 -- Monitor brightness over DDC; the Voyager has no brightness keys.
 o.bind("SUPER + CTRL + BRACKETLEFT", "Brightness down", "omarchy-brightness-display 10%-", { repeating = true })
 o.bind("SUPER + CTRL + BRACKETRIGHT", "Brightness up", "omarchy-brightness-display +10%", { repeating = true })
+
+-- PGA TOUR 2K25 on workspace 4 (the game window rule puts it there), starting it through Steam if needed.
+o.bind("SUPER + CTRL + 4", "PGA TOUR 2K25", function()
+  if not hl.get_windows({ class = "steam_app_2385530" })[1] then
+    hl.exec_cmd("steam steam://rungameid/2385530")
+  end
+  hl.dispatch(hl.dsp.focus({ workspace = "4" }))
+end)
