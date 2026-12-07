@@ -355,6 +355,16 @@ hl.on("window.active", function(window)
   end
 end)
 
+-- A game in the background asking for attention (Proton turns Windows' FlashWindowEx,
+-- e.g. a match found, into the urgent flag) gets a notification and a chime.
+-- SUPER+4 goes there; focus_on_activate stays off so nothing is yanked.
+hl.on("window.urgent", function(window)
+  local active = hl.get_active_window()
+  if not fo_is_game(window) or (active and active.address == window.address) then return end
+  hl.exec_cmd("notify-send -u critical -a Game '" .. (window.title or window.class):gsub("'", "") .. "' 'wants you back (SUPER+4)'")
+  hl.exec_cmd("pw-play /usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga")
+end)
+
 -- Python GUIs (imgui_bundle, fastplotlib, Qt) float at the size they asked for
 -- instead of tiling: hello_imgui lays its panels out for the size it requested,
 -- and a tiled half screen breaks that layout. They come up through XWayland
