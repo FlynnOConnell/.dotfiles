@@ -69,6 +69,9 @@ close_workspace = "prefix+shift+k"
 previous_workspace = ["prefix+shift+p", "alt+k", "alt+up"]
 next_workspace = ["prefix+shift+n", "alt+j", "alt+down"]
 
+previous_agent = "alt+["
+next_agent = "alt+]"
+
 
 # herdr-bar (jeffarese/herdr-bar): fuzzy-jump to any tab, pane, or agent
 [[keys.command]]
