@@ -419,7 +419,11 @@ local function popover_filepath_fractions(name)
   return os.getenv("HOME") .. "/.local/state/hypr-popover-" .. name
 end
 
+-- NOTE: only a showing pop-over is remembered. A hidden one keeps whatever position Hyprland left it at,
+-- which can be a monitor width off to the left (slack at x = -1908, notes at -1838, 2026-12-07).
 local function popover_remember(name, window)
+  local special = hl.get_workspace("special:" .. name)
+  if not (special and special.visible) then return end
   if not (window.monitor and window.workspace and window.workspace.name == "special:" .. name) then return end
   -- NOTE: a reload empties popover_area_fitted; the monitor's free area stands in, and is the fitted one unless the dock changed since
   local fitted = popover_area_fitted[window.address] or monitor_area_free(window.monitor)
@@ -489,6 +493,27 @@ local function popover_toggle(name, class, launch, hooks)
     popover_fit(name, window)
   end
 end
+
+-- A pop-over shown any other way than its key (quick-note <file>, hyprctl) is fitted too.
+hl.on("workspace.special_active", function()
+  for class, name in pairs(popover_name_by_class) do
+    local special = hl.get_workspace("special:" .. name)
+    local window = special and special.visible and hl.get_windows({ class = class })[1]
+    if window then popover_fit(name, window) end
+  end
+  local preview = hl.get_workspace("special:markdown-preview")
+  local monitor = hl.get_active_monitor and hl.get_active_monitor()
+  if preview and preview.visible and monitor then
+    local area = monitor_area_free(monitor)
+    for _, window in ipairs(hl.get_windows()) do
+      if window.workspace and window.workspace.name == "special:markdown-preview" then hl.dispatch(hl.dsp.window.move({
+        x = math.floor(area.x + (area.width - window.size.x) / 2 + 0.5),
+        y = math.floor(area.y + (area.height - window.size.y) / 2 + 0.5),
+        window = "address:" .. window.address,
+      })) end
+    end
+  end
+end)
 
 hl.on("window.open", function(window)
   local name = window and popover_name_by_class[window.class]
