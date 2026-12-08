@@ -281,7 +281,7 @@ function markdown_preview.open(host, port, bufnr, pid_nvim)
 end
 
 -- A monitor shows one special workspace at a time, so a preview shown from the
--- notes pop-over (nvim on special:notes, SUPER+SHIFT+W) takes its place; hiding
+-- notes pop-over (nvim on special:notes, SUPER+N) takes its place; hiding
 -- the preview puts the notes back.
 local function markdown_preview_toggle_special()
   if markdown_preview_showing() then
@@ -311,7 +311,8 @@ function markdown_preview.toggle()
   end
 end
 
-o.bind("SUPER + N", "Markdown preview from nvim: show / hide", markdown_preview.toggle)
+hl.unbind("SUPER + SHIFT + N")
+o.bind("SUPER + SHIFT + N", "Markdown preview from nvim: show / hide", markdown_preview.toggle)
 
 -- games open on workspace 4: CS2 (native) and Proton games (steam_app_<id>).
 -- Fullscreen games and Chrome (xCloud) hold off the screensaver: controller input doesn't count as activity.
@@ -592,11 +593,11 @@ popover("SUPER + SHIFT + D", "Discord", "chrome-discord.com__channels_@me-Defaul
 popover("SUPER + SHIFT + A", "Home Assistant", "chrome-homeassistant.tail0ea452.ts.net__-Default", o.launch_webapp("http://homeassistant.tail0ea452.ts.net"))
 hl.unbind("SUPER + SHIFT + T")
 popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_machines-Default", o.launch_webapp("https://login.tailscale.com/admin/machines"))
--- Quick note (was: SUPER+SHIFT+W Omawrite on an empty document): the one running
+-- Quick note on SUPER+N (SUPER+SHIFT+W was Omawrite on an empty document, now free): the one running
 -- note in nvim, in a terminal started in the vault (quick-note). Every show
 -- re-runs it, so nvim is back on that file; every hide saves nvim's buffers and
--- runs repo-sync, which commits and pushes the vault. SUPER+N is its preview.
-popover("SUPER + SHIFT + W", "Notes", "org.omarchy.notes", "quick-note", { on_show = "quick-note", on_hide = "quick-note save; repo-sync" })
+-- runs repo-sync, which commits and pushes the vault. SUPER+SHIFT+N is its preview.
+popover("SUPER + N", "Notes", "org.omarchy.notes", "quick-note", { on_show = "quick-note", on_hide = "quick-note save; repo-sync" })
 
 -- Quake terminal: a second scratchpad holding a foot window, tiled and toggled like SUPER+S.
 -- The key starts the terminal if none is running; more terminals opened in it tile beside it.

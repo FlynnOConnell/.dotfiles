@@ -3,7 +3,7 @@
 -- scroll-synced. The window lives on Hyprland's special:markdown-preview on
 -- every machine looking at this nvim, over ssh too (config/markdown_preview.lua).
 -- It starts hidden with the first markdown buffer and follows whichever one is
--- current; SUPER+N switches between editor and preview from either side,
+-- current; SUPER+SHIFT+N switches between editor and preview from either side,
 -- <leader>cp shows it from nvim.
 local dir_css = vim.fn.stdpath("config") .. "/markdown-preview"
 local dir_vault = vim.fn.expand("~/repos/arctic-lake/")

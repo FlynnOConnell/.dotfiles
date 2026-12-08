@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Quick note (SUPER+SHIFT+W, a pop-over in hyprland.lua): the one running note,
+# Quick note (SUPER+N, a pop-over in hyprland.lua): the one running note,
 # ~/repos/arctic-lake/private/inbox/inbox.md, in nvim in a terminal that starts
 # in the vault, so every other note is a file picker away. An nvim that is
 # already up is switched back to the note. The preview is nvim's own
-# (nvim/lua/plugins/markdown.lua, SUPER+N).
+# (nvim/lua/plugins/markdown.lua, SUPER+SHIFT+N).
 # `quick-note save` writes nvim's modified buffers: the pop-over runs it and
 # then repo-sync on every hide, which commits and pushes; the repo-sync timer
 # covers anything else (edits made elsewhere in the vault, other machines).
