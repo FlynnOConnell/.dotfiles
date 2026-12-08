@@ -7,6 +7,8 @@
 # `quick-note save` writes nvim's modified buffers: the pop-over runs it and
 # then repo-sync on every hide, which commits and pushes; the repo-sync timer
 # covers anything else (edits made elsewhere in the vault, other machines).
+# `quick-note <file>` opens that file in the same nvim and shows the pop-over:
+# .md files open this way (quick-note.desktop, install-omarchy.sh).
 
 set -euo pipefail
 
@@ -18,11 +20,23 @@ if [[ ${1:-} == save ]]; then
   exec nvim --server "$socket" --remote-send '<Cmd>silent! wall<CR>'
 fi
 
-if nvim --server "$socket" --remote-expr 1 >/dev/null 2>&1; then
-  exec nvim --server "$socket" --remote "$note"
-fi
+file=${1:+$(realpath "$1")}
+note=${file:-$note}
 
-# a socket nobody answers on is left over from an nvim that was killed
-rm -f "$socket"
-cd "$vault"
-exec omarchy-launch-tui --app-id=org.omarchy.notes nvim --listen "$socket" "$note"
+if nvim --server "$socket" --remote-expr 1 >/dev/null 2>&1; then
+  nvim --server "$socket" --remote "$note"
+else
+  # a socket nobody answers on is left over from an nvim that was killed
+  rm -f "$socket"
+  cd "$vault"
+  omarchy-launch-tui --app-id=org.omarchy.notes nvim --listen "$socket" "$note" &
+fi
+[[ -n $file ]] || exit 0
+
+# show the pop-over, without its key's on_show, which would switch back to the inbox
+for _ in {1..50}; do
+  hyprctl clients -j | jq -e 'any(.class == "org.omarchy.notes")' >/dev/null && break
+  sleep 0.1
+done
+hyprctl monitors -j | jq -e 'any(.specialWorkspace.name == "special:notes")' >/dev/null ||
+  hyprctl dispatch 'hl.dsp.workspace.toggle_special("notes")' >/dev/null

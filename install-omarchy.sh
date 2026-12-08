@@ -50,6 +50,7 @@ FILES=(
   .config/imv/config
   .config/autostart/com.onepassword.OnePassword.desktop
   .local/share/applications/slack.desktop
+  .local/share/applications/quick-note.desktop
   .local/bin/utsw-vpn
   .local/bin/slack-attention
   .local/bin/moonlight-stream
@@ -211,6 +212,9 @@ gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
 
 # open images with imv's own folder launcher, so arrow keys step through the folder
 xdg-mime default imv-dir.desktop image/png image/jpeg image/gif image/bmp image/webp image/tiff
+
+# markdown opens in the notes pop-over's nvim (quick-note), never obsidian
+xdg-mime default quick-note.desktop text/markdown text/x-markdown
 
 # moonlight: always capture system shortcuts, so SUPER+D (bindings.lua) can hand SUPER+1 etc.
 # to the stream. its conf also holds per-machine pairing, so only this one key is managed.

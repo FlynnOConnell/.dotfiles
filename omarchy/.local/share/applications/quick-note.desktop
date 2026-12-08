@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Notes
+Comment=Open in the notes pop-over (nvim)
+Exec=quick-note %f
+Icon=nvim
+Type=Application
+NoDisplay=true
+MimeType=text/markdown;text/x-markdown;
