@@ -5,7 +5,7 @@
     "lock": 900
   },
   "bar": {
-    "position": "right",
+    "position": "top",
     "transparent": true,
     "layout": {
       "left": [],
