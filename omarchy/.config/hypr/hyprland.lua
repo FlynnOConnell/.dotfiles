@@ -79,9 +79,21 @@ end
 hl.on("monitor.added", reload_if_ultrawide_moved)
 hl.on("monitor.removed", reload_if_ultrawide_moved)
 
--- A host with no monitor streams a headless output named sunshine (home_hub's
--- headless-display). Once a real monitor is on, that output would keep its
--- workspaces where no screen shows them, so it goes and they move over.
+-- A Sunshine stream (home_hub's headless-display) writes the client's mode, such as
+-- 5120x2160@60, to this file: while it exists the desk monitors are off and the
+-- stream shows a headless output named sunshine at the client's size. It is read on
+-- every reload, so the reloads the monitor hooks run keep the monitors off.
+local sunshine_stream_file = io.open(os.getenv("XDG_RUNTIME_DIR") .. "/sunshine-stream-mode", "r")
+if sunshine_stream_file then
+  local sunshine_stream_mode = sunshine_stream_file:read("l")
+  sunshine_stream_file:close()
+  hl.monitor({ output = "", disabled = true })
+  hl.monitor({ output = "desc:" .. ultrawide, disabled = true })
+  hl.monitor({ output = "sunshine", mode = sunshine_stream_mode, position = "0x0", scale = 1.25 })
+end
+
+-- Once a real monitor is on, the sunshine output would keep its workspaces where
+-- no screen shows them, so it goes and they move over.
 local function drop_headless_stream_output()
   local headless, real = false, false
   for _, monitor in ipairs(hl.get_monitors()) do
