@@ -418,6 +418,26 @@ end)
 -- them, so a resize or a move outlives the window, a reload and a reboot.
 local popover_area_fitted = {} -- by window address: the free area of the last fit
 local popover_name_by_class = {}
+local popover_class_by_name = {}
+-- A guest pop-over can dock into a host's: it then sits in the right third of the host's area, on the
+-- host's workspace, and shows and hides with it (Files into Slack, so files drag between them).
+local popover_guest_class_by_host = {}
+local popover_host_by_guest = {}
+local popover_dock_gap = 10
+local popover_dock_fraction_guest = 1 / 3
+
+local function popover_showing(name)
+  local special = hl.get_workspace("special:" .. name)
+  return special and special.visible
+end
+
+local function popover_guest(name)
+  local class = popover_guest_class_by_host[name]
+  if not class then return nil end
+  for _, window in ipairs(hl.get_windows({ class = class })) do
+    if window.workspace and window.workspace.name == "special:" .. name then return window end
+  end
+end
 
 local function monitor_area_free(monitor)
   return {
@@ -426,6 +446,13 @@ local function monitor_area_free(monitor)
     width = monitor.width / monitor.scale - monitor.reserved.left,
     height = monitor.height / monitor.scale - monitor.reserved.top,
   }
+end
+
+
+local function popover_place(window, x, y, width, height)
+  local address = "address:" .. window.address
+  hl.dispatch(hl.dsp.window.resize({ x = math.floor(width + 0.5), y = math.floor(height + 0.5), window = address }))
+  hl.dispatch(hl.dsp.window.move({ x = math.floor(x + 0.5), y = math.floor(y + 0.5), window = address }))
 end
 
 local function popover_filepath_fractions(name)
@@ -438,6 +465,8 @@ local function popover_remember(name, window)
   local special = hl.get_workspace("special:" .. name)
   if not (special and special.visible) then return end
   if not (window.monitor and window.workspace and window.workspace.name == "special:" .. name) then return end
+  -- NOTE: a host with a guest docked is narrowed to make room; its own size is the undocked one
+  if popover_guest(name) then return end
   -- NOTE: a reload empties popover_area_fitted; the monitor's free area stands in, and is the fitted one unless the dock changed since
   local fitted = popover_area_fitted[window.address] or monitor_area_free(window.monitor)
   local file = assert(io.open(popover_filepath_fractions(name), "w"))
@@ -469,17 +498,15 @@ local function popover_fit(name, window)
   left, top = math.max(0, math.min(left, 1 - width)), math.max(0, math.min(top, 1 - height))
   local area = monitor_area_free(monitor)
   popover_area_fitted[window.address] = area
-  local address = "address:" .. window.address
-  hl.dispatch(hl.dsp.window.resize({
-    x = math.floor(area.width * width + 0.5),
-    y = math.floor(area.height * height + 0.5),
-    window = address,
-  }))
-  hl.dispatch(hl.dsp.window.move({
-    x = math.floor(area.x + area.width * left + 0.5),
-    y = math.floor(area.y + area.height * top + 0.5),
-    window = address,
-  }))
+  local x, y = area.x + area.width * left, area.y + area.height * top
+  width, height = area.width * width, area.height * height
+  local guest = popover_guest(name)
+  if guest then
+    local width_guest = width * popover_dock_fraction_guest - popover_dock_gap / 2
+    popover_place(guest, x + width - width_guest, y, width_guest, height)
+    width = width - width_guest - popover_dock_gap
+  end
+  popover_place(window, x, y, width, height)
 end
 
 local function popover_toggle(name, class, launch, hooks)
@@ -504,6 +531,29 @@ local function popover_toggle(name, class, launch, hooks)
   hl.dispatch(hl.dsp.workspace.toggle_special(name))
   if window and not showing then
     popover_fit(name, window)
+  end
+end
+
+local function popover_refit(name)
+  local window = hl.get_windows({ class = popover_class_by_name[name] })[1]
+  if window then popover_fit(name, window) end
+end
+
+local function popover_dock(window, host)
+  hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. host, follow = false, window = "address:" .. window.address }))
+  popover_refit(host)
+end
+
+-- The guest's key while its host shows: docks the guest (starting it if needed), or undocks it.
+local function popover_dock_toggle(name, class, launch, host)
+  local window = hl.get_windows({ class = class })[1]
+  if not window then
+    hl.exec_cmd(launch)
+  elseif window.workspace and window.workspace.name == "special:" .. host then
+    hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. name, follow = false, window = "address:" .. window.address }))
+    popover_refit(host)
+  else
+    popover_dock(window, host)
   end
 end
 
@@ -543,11 +593,26 @@ hl.on("window.open", function(window)
   if not (window and window.workspace and window.monitor) then return end
   local special = window.workspace.name:match("^special:(.+)$")
   if not (special and popover_names[special]) or popover_name_by_class[window.class] == special then return end
+  -- NOTE: a file picker is a portal window, and evicted it opened behind Slack (2026-12-11)
+  if window.class == "xdg-desktop-portal-gtk" then return end
   hl.dispatch(hl.dsp.window.move({
     workspace = tostring(window.monitor.active_workspace.id),
     follow = false,
     window = "address:" .. window.address,
   }))
+end)
+
+-- A guest's window docks if its host shows, and otherwise shows its own pop-over, so one opened
+-- from elsewhere (Slack's "show in folder") is never left hidden.
+hl.on("window.open", function(window)
+  local name = window and popover_name_by_class[window.class]
+  local host = name and popover_host_by_guest[name]
+  if not host then return end
+  if popover_showing(host) then
+    popover_dock(window, host)
+  elseif not popover_showing(name) then
+    hl.dispatch(hl.dsp.workspace.toggle_special(name))
+  end
 end)
 
 hl.on("window.close", function(window)
@@ -562,7 +627,12 @@ local function popover(keys, description, class, launch, hooks)
   hooks = hooks or {}
   local name = description:lower():gsub("%s+", "-")
   popover_name_by_class[class] = name
+  popover_class_by_name[name] = class
   popover_names[name] = true
+  if hooks.dock_into then
+    popover_guest_class_by_host[hooks.dock_into] = class
+    popover_host_by_guest[name] = hooks.dock_into
+  end
   local match = { class = "^" .. class:gsub("%.", "\\.") .. "$" }
   for key, value in pairs(hooks.match or {}) do
     match[key] = value
@@ -574,13 +644,22 @@ local function popover(keys, description, class, launch, hooks)
     center = true,
   })
   o.bind(keys, description .. ": show / hide", function()
-    popover_toggle(name, class, launch, hooks)
+    if hooks.dock_into and popover_showing(hooks.dock_into) then
+      popover_dock_toggle(name, class, launch, hooks.dock_into)
+    else
+      popover_toggle(name, class, launch, hooks)
+    end
   end)
 end
 
 -- Slack (was: SUPER+SHIFT+S Google Maps).
 hl.unbind("SUPER + SHIFT + S")
 popover("SUPER + SHIFT + S", "Slack", "slack", o.launch("slack"))
+-- Files (was: SUPER+SHIFT+F a plain Nautilus window), opening in ~/Downloads, where Slack saves.
+-- Pressed while Slack shows, it docks beside Slack instead; again, and it undocks.
+-- Nautilus is one app for every window, so each Nautilus window opens in this pop-over.
+hl.unbind("SUPER + SHIFT + F")
+popover("SUPER + SHIFT + F", "Files", "org.gnome.Nautilus", o.launch("nautilus --new-window " .. os.getenv("HOME") .. "/Downloads"), { dock_into = "slack" })
 
 -- Steam runs on Omarchy's defaults (floating, 1100x700); the in-game overlay
 -- (SHIFT+TAB) draws inside the game window, so it needs the game to keep focus.
