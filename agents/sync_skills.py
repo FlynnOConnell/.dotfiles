@@ -41,7 +41,6 @@ SKILLS_ALWAYS = (
     "workspace-conventions",
     "data-management",
     "environments",
-    "runhub",
     "deslop",
 )
 
