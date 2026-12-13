@@ -438,6 +438,8 @@ local function popover_remember(name, window)
   local special = hl.get_workspace("special:" .. name)
   if not (special and special.visible) then return end
   if not (window.monitor and window.workspace and window.workspace.name == "special:" .. name) then return end
+  -- NOTE: a tiled or maximized pop-over fills the monitor, and remembered it opened that size ever after (slack, 2026-12-12)
+  if not window.floating or window.fullscreen ~= 0 then return end
   -- NOTE: a reload empties popover_area_fitted; the monitor's free area stands in, and is the fitted one unless the dock changed since
   local fitted = popover_area_fitted[window.address] or monitor_area_free(window.monitor)
   local file = assert(io.open(popover_filepath_fractions(name), "w"))
@@ -470,6 +472,13 @@ local function popover_fit(name, window)
   local area = monitor_area_free(monitor)
   popover_area_fitted[window.address] = area
   local address = "address:" .. window.address
+  if window.fullscreen ~= 0 then
+    local mode = window.fullscreen == 1 and "maximized" or "fullscreen"
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = mode, action = "unset", window = address }))
+  end
+  if not window.floating then
+    hl.dispatch(hl.dsp.window.float({ action = "on", window = address }))
+  end
   hl.dispatch(hl.dsp.window.resize({
     x = math.floor(area.width * width + 0.5),
     y = math.floor(area.height * height + 0.5),
