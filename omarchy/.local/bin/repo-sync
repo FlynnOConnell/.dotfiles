@@ -56,6 +56,11 @@ sync_notes() {
   tip=$(git rev-parse HEAD)
   upstream=$(git rev-parse '@{u}') || return 1
   if ! git rebase -q "$upstream" >/dev/null 2>&1; then
+    # NOTE: a file saved after the commit makes rebase refuse to start; that is no conflict
+    if [[ ! -d .git/rebase-merge && ! -d .git/rebase-apply ]]; then
+      echo "${1##*/}: a file changed during the sync, the next run commits it" >&2
+      return 0
+    fi
     resolve_conflict "$1" "$tip" "$upstream" || return 1
   fi
   git push -q 2>/dev/null || true
