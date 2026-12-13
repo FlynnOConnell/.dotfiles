@@ -60,6 +60,11 @@ if ultrawide_now then
     gaps_out = { top = 10, right = side, bottom = 10, left = side },
   })
   hl.workspace_rule({
+    workspace = "n[s:special:peek] m[" .. ultrawide_now.name .. "]",
+    layout = "master",
+    layout_opts = { orientation = "center" },
+  })
+  hl.workspace_rule({
     workspace = "m[" .. ultrawide_now.name .. "] s[false]",
     layout = "master",
     layout_opts = { orientation = "center" },
@@ -460,6 +465,8 @@ local function popover_fit(name, window)
   end
   if not monitor then return end
   local left, top, width, height = 0.02, 0.03, 0.96, 0.94
+  -- NOTE: 0.96 of an ultrawide is one app 3932 px wide; there a pop-over with no remembered size takes the middle half
+  if monitor.width / monitor.height > 2 then left, width = 0.25, 0.5 end
   local file = io.open(popover_filepath_fractions(name), "r")
   if file then
     left, top, width, height = file:read("n", "n", "n", "n")
