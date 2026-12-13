@@ -632,6 +632,73 @@ end)
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
 o.window({ class = "^(md\\.obsidian\\.Obsidian|org\\.omarchy\\.notes)$" }, { tag = "-default-opacity", opacity = "1 1" })
 
+-- Workspace peek (SUPER+CTRL+1..9, which takes over omarchy's bar panel keys; 4 stays PGA TOUR 2K25):
+-- the windows of workspace N show over the current workspace on special:peek, live and usable, and
+-- the same key sends them back. Another number swaps the peek to that workspace.
+-- NOTE: a peeked window carries its workspace in a tag, so a reload mid-peek still knows where it goes.
+local peek_tag_prefix = "peek_"
+
+local function peek_origin(window)
+  for _, tag in pairs(window.tags) do
+    local origin = tag:match("^" .. peek_tag_prefix .. "(%d+)")
+    if origin then return origin end
+  end
+end
+
+local function peek_return()
+  local origin_returned
+  for _, window in ipairs(hl.get_windows()) do
+    local origin = peek_origin(window)
+    if origin then
+      local address = "address:" .. window.address
+      hl.dispatch(hl.dsp.window.move({ workspace = origin, follow = false, window = address }))
+      hl.dispatch(hl.dsp.window.tag({ tag = "-" .. peek_tag_prefix .. origin, window = address }))
+      origin_returned = origin
+    end
+  end
+  return origin_returned
+end
+
+local function peek_take(workspace)
+  local taken = false
+  for _, window in ipairs(hl.get_windows()) do
+    if window.workspace and window.workspace.id == workspace then
+      local address = "address:" .. window.address
+      hl.dispatch(hl.dsp.window.tag({ tag = "+" .. peek_tag_prefix .. workspace, window = address }))
+      hl.dispatch(hl.dsp.window.move({ workspace = "special:peek", follow = false, window = address }))
+      taken = true
+    end
+  end
+  return taken
+end
+
+-- Global so `hyprctl eval` can peek without the key.
+function fo_peek_toggle(workspace)
+  local monitor
+  for _, candidate in ipairs(hl.get_monitors()) do
+    if candidate.focused then monitor = candidate end
+  end
+  if not monitor then return end
+  local special = hl.get_workspace("special:peek")
+  local showing = special and special.visible or false
+  local origin = peek_return()
+  local taken = false
+  if not (showing and origin == tostring(workspace)) and monitor.active_workspace.id ~= workspace then
+    taken = peek_take(workspace)
+  end
+  if taken ~= showing then hl.dispatch(hl.dsp.workspace.toggle_special("peek")) end
+end
+
+for workspace = 1, 9 do
+  if workspace ~= 4 then
+    local keys = "SUPER + CTRL + code:" .. tostring(workspace + 9)
+    hl.unbind(keys)
+    o.bind(keys, "Peek workspace " .. workspace, function()
+      fo_peek_toggle(workspace)
+    end)
+  end
+end
+
 -- Stream dock (SUPER+CTRL+D, which takes over omarchy's Display panel): the focused window (a stream, a video) floats, pinned on
 -- every workspace, in a full-height strip down the left third of its monitor, and the
 -- monitor reserves that strip so tiled windows fit in the rest. Again to undock. A
