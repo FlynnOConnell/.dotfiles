@@ -17,7 +17,9 @@ note=$vault/private/inbox/inbox.md
 socket=$XDG_RUNTIME_DIR/quick-note.nvim
 
 if [[ ${1:-} == save ]]; then
-  exec nvim --server "$socket" --remote-send '<Cmd>silent! wall<CR>'
+  # NOTE: --remote-send returned before nvim wrote, so repo-sync committed inbox.md mid-write as
+  # inbox.md~ and then reported a false conflict (2026-12-13); --remote-expr waits for the write
+  exec nvim --server "$socket" --remote-expr 'execute("silent! wall")' >/dev/null
 fi
 
 file=${1:+$(realpath "$1")}
