@@ -584,6 +584,8 @@ popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_mac
 -- NOTE: VS Code names every window com.microsoft.VSCode whatever its flags (--class, X11 or Wayland),
 -- so any VS Code window is taken for this pop-over.
 popover("SUPER + N", "Notes", "com.microsoft.VSCode", "quick-note", { on_show = "quick-note", on_hide = "sleep 1; repo-sync" })
+-- Obsidian is uninstalled (install-omarchy.sh), so its key is gone (was: SUPER+SHIFT+O Obsidian).
+hl.unbind("SUPER + SHIFT + O")
 -- free (was: SUPER+SHIFT+N Omarchy editor, then an nvim markdown preview)
 hl.unbind("SUPER + SHIFT + N")
 
@@ -595,7 +597,7 @@ o.bind("SUPER + grave", "Quake terminal: show / hide", function()
   hl.dispatch(hl.dsp.workspace.toggle_special("quake"))
 end)
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
-o.window({ class = "^(md\\.obsidian\\.Obsidian|com\\.microsoft\\.VSCode)$" }, { tag = "-default-opacity", opacity = "1 1" })
+o.window({ class = "^com\\.microsoft\\.VSCode$" }, { tag = "-default-opacity", opacity = "1 1" })
 
 -- Workspace peek (SUPER+CTRL+1..9, which takes over omarchy's bar panel keys; 4 stays PGA TOUR 2K25):
 -- the windows of workspace N show over the current workspace on special:peek, live and usable, and

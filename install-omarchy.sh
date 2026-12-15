@@ -295,6 +295,9 @@ sudo udevadm control --reload
 
 (( ${#PACKAGES[@]} )) && omarchy-pkg-add "${PACKAGES[@]}"
 (( ${#PACKAGES_AUR[@]} )) && omarchy-pkg-aur-add "${PACKAGES_AUR[@]}"
+# Omarchy ships obsidian; notes are in VS Code instead
+omarchy-pkg-drop obsidian
+rm -rf ~/.config/obsidian
 
 for tool in "${MISE_TOOLS[@]}"; do
   grep -qs "^${tool%@*} *=" "$HOME/.config/mise/config.toml" || mise use --global "$tool"
