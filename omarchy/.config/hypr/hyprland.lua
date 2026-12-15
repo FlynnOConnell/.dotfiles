@@ -430,11 +430,15 @@ local function monitor_area_free(monitor)
     y = monitor.position.y + monitor.reserved.top,
     width = monitor.width / monitor.scale - monitor.reserved.left,
     height = monitor.height / monitor.scale - monitor.reserved.top,
+    monitor_x = monitor.position.x,
+    monitor_y = monitor.position.y,
   }
 end
 
-local function popover_filepath_fractions(name)
-  return os.getenv("HOME") .. "/.local/state/hypr-popover-" .. name
+-- The laptop panel has its own file: a size that suits it is wrong on the 49" Dell.
+local function popover_filepath_fractions(name, monitor)
+  local suffix = monitor.name:match("^eDP") and "-laptop" or ""
+  return os.getenv("HOME") .. "/.local/state/hypr-popover-" .. name .. suffix
 end
 
 -- NOTE: only a showing pop-over is remembered. A hidden one keeps whatever position Hyprland left it at,
@@ -447,11 +451,15 @@ local function popover_remember(name, window)
   if not window.floating or window.fullscreen ~= 0 then return end
   -- NOTE: a reload empties popover_area_fitted; the monitor's free area stands in, and is the fitted one unless the dock changed since
   local fitted = popover_area_fitted[window.address] or monitor_area_free(window.monitor)
-  local file = assert(io.open(popover_filepath_fractions(name), "w"))
+  -- NOTE: Hyprland moves a window along with its monitor. Closing the lid moves the Dell from x = 1440 to 0 after
+  -- the fit, and measured from the old spot slack saved left = -0.19 and opened at the left edge (2026-12-15).
+  local moved_x = window.monitor.position.x - fitted.monitor_x
+  local moved_y = window.monitor.position.y - fitted.monitor_y
+  local file = assert(io.open(popover_filepath_fractions(name, window.monitor), "w"))
   file:write(string.format(
     "%.6f %.6f %.6f %.6f\n",
-    (window.at.x - fitted.x) / fitted.width,
-    (window.at.y - fitted.y) / fitted.height,
+    (window.at.x - moved_x - fitted.x) / fitted.width,
+    (window.at.y - moved_y - fitted.y) / fitted.height,
     window.size.x / fitted.width,
     window.size.y / fitted.height
   ))
@@ -459,15 +467,12 @@ local function popover_remember(name, window)
 end
 
 local function popover_fit(name, window)
-  local monitor
-  for _, candidate in ipairs(hl.get_monitors()) do
-    if candidate.focused then monitor = candidate end
-  end
+  local monitor = window.monitor
   if not monitor then return end
   local left, top, width, height = 0.02, 0.03, 0.96, 0.94
   -- NOTE: 0.96 of an ultrawide is one app 3932 px wide; there a pop-over with no remembered size takes the middle half
   if monitor.width / monitor.height > 2 then left, width = 0.25, 0.5 end
-  local file = io.open(popover_filepath_fractions(name), "r")
+  local file = io.open(popover_filepath_fractions(name, monitor), "r")
   if file then
     left, top, width, height = file:read("n", "n", "n", "n")
     file:close()
@@ -542,6 +547,18 @@ hl.on("workspace.special_active", function()
       })) end
     end
   end
+end)
+
+-- Opening the lid hands a showing pop-over from the Dell to the laptop panel at its Dell size, without a
+-- special_active event. The timer lets the new monitor settle first.
+hl.on("monitor.added", function()
+  hl.timer(function()
+    for class, name in pairs(popover_name_by_class) do
+      local special = hl.get_workspace("special:" .. name)
+      local window = special and special.visible and hl.get_windows({ class = class })[1]
+      if window then popover_fit(name, window) end
+    end
+  end, { type = "oneshot", timeout = 50 })
 end)
 
 hl.on("window.open", function(window)
