@@ -1,0 +1,19 @@
+// VS Code for notes only (quick-note, SUPER+N). It runs with its own
+// --user-data-dir, so these settings stay apart from any VS Code used for code.
+{
+  // markdown opens rendered; Ctrl+Shift+V (markdown.togglePreview) switches to the source and back
+  "workbench.editorAssociations": { "*.md": "vscode.markdown.preview.editor" },
+  // the pop-over runs repo-sync a second after it hides (hyprland.lua), once this has saved
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 500,
+  // VS Code's git status would hold the vault's index.lock while repo-sync commits
+  "git.enabled": false,
+  "security.workspace.trust.enabled": false,
+  "workbench.startupEditor": "none",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "chat.disableAIFeatures": true,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "editor.minimap.enabled": false,
+  "editor.wordWrap": "on"
+}

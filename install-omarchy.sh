@@ -45,6 +45,7 @@ FILES=(
   .config/herdr/config.toml
   .config/herdr/plugins/config/herdr-bar/config.json
   .config/starship.toml
+  .config/notes-code/User/settings.json
   .config/lazygit/config.yml
   .config/swayimg/init.lua
   .config/imv/config
@@ -110,6 +111,7 @@ PACKAGES_AUR=(
   zsa-keymapp-bin  # ZSA keyboard layout viewer (pulls in zsa-udev)
   globalprotect-openconnect-git  # gpclient, for utsw-vpn (UTSW GlobalProtect over openconnect)
   sioyek-git       # SUPER+SHIFT+R PDF reader (bindings.lua); sioyek left the official repos
+  visual-studio-code-bin  # notes on SUPER+N (quick-note), markdown rendered by its own preview
 )
 
 # apps omarchy has its own installer for, which also sets up what's around the
@@ -213,7 +215,7 @@ gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
 # open images with imv's own folder launcher, so arrow keys step through the folder
 xdg-mime default imv-dir.desktop image/png image/jpeg image/gif image/bmp image/webp image/tiff
 
-# markdown opens in the notes pop-over's nvim (quick-note), never obsidian
+# markdown opens in the notes pop-over's VS Code (quick-note)
 xdg-mime default quick-note.desktop text/markdown text/x-markdown
 
 # moonlight: always capture system shortcuts, so SUPER+D (bindings.lua) can hand SUPER+1 etc.

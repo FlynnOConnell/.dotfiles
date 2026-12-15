@@ -578,10 +578,12 @@ popover("SUPER + SHIFT + A", "Home Assistant", "chrome-homeassistant.tail0ea452.
 hl.unbind("SUPER + SHIFT + T")
 popover("SUPER + SHIFT + T", "Tailscale", "chrome-login.tailscale.com__admin_machines-Default", o.launch_webapp("https://login.tailscale.com/admin/machines"))
 -- Quick note on SUPER+N (SUPER+SHIFT+W was Omawrite on an empty document, now free): the one running
--- note in nvim, in a terminal started in the vault (quick-note). Every show
--- re-runs it, so nvim is back on that file; every hide saves nvim's buffers and
--- runs repo-sync, which commits and pushes the vault.
-popover("SUPER + N", "Notes", "org.omarchy.notes", "quick-note", { on_show = "quick-note", on_hide = "quick-note save; repo-sync" })
+-- note in VS Code, opened on the vault and rendered by its markdown preview (quick-note). Every show
+-- re-runs it, so the window is back on that file; every hide runs repo-sync, which commits and pushes
+-- the vault, a second later so VS Code's autosave (500 ms) has written first.
+-- NOTE: VS Code names every window com.microsoft.VSCode whatever its flags (--class, X11 or Wayland),
+-- so any VS Code window is taken for this pop-over.
+popover("SUPER + N", "Notes", "com.microsoft.VSCode", "quick-note", { on_show = "quick-note", on_hide = "sleep 1; repo-sync" })
 -- free (was: SUPER+SHIFT+N Omarchy editor, then an nvim markdown preview)
 hl.unbind("SUPER + SHIFT + N")
 
@@ -593,7 +595,7 @@ o.bind("SUPER + grave", "Quake terminal: show / hide", function()
   hl.dispatch(hl.dsp.workspace.toggle_special("quake"))
 end)
 -- Opaque: text over other windows' text is unreadable through Omarchy's default opacity.
-o.window({ class = "^(md\\.obsidian\\.Obsidian|org\\.omarchy\\.notes)$" }, { tag = "-default-opacity", opacity = "1 1" })
+o.window({ class = "^(md\\.obsidian\\.Obsidian|com\\.microsoft\\.VSCode)$" }, { tag = "-default-opacity", opacity = "1 1" })
 
 -- Workspace peek (SUPER+CTRL+1..9, which takes over omarchy's bar panel keys; 4 stays PGA TOUR 2K25):
 -- the windows of workspace N show over the current workspace on special:peek, live and usable, and
