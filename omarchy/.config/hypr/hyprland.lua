@@ -10,6 +10,40 @@ dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/boo
 -- keeping core window-manager bindings:
 -- omarchy_preinstalled_bindings = false
 
+-- Omarchy 4.5 gives each monitor its own workspaces 1-10, and appends those of an unplugged monitor after the ones
+-- of the monitor that takes them: closing the lid put the laptop's 1 and 2 on SUPER+2 and SUPER+3 of the Dell.
+-- This loads its module with that line changed, so a workspace keeps its number unless the other monitor has
+-- windows under it. Plugging the monitor back in still returns them.
+local filepath_workspaces = (os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/monitor-workspaces.lua"
+local file_workspaces = io.open(filepath_workspaces, "r")
+if file_workspaces then
+  local source = file_workspaces:read("a")
+  file_workspaces:close()
+  local first, last = source:find("local id = append_slot(by_connector[workspace.monitor.name])", 1, true)
+  if first then
+    source = source:sub(1, first - 1) .. [[
+      local block = by_connector[workspace.monitor.name]
+      local wanted, spare = {}, nil
+      for _, guest in ipairs(guests) do wanted[(guest.id - 1) % SLOTS + 1] = true end
+      for slot = SLOTS, 1, -1 do
+        if not wanted[slot] and not hl.get_workspace(block * SLOTS + slot) then spare = block * SLOTS + slot end
+      end
+      local id = block * SLOTS + (workspace.id - 1) % SLOTS + 1
+      local sitting = hl.get_workspace(id)
+      if sitting and (sitting.windows or 0) == 0 and spare then
+        renumber(sitting, spare)
+      elseif sitting then
+        id = spare or append_slot(block)
+      end
+]] .. source:sub(last + 1)
+    package.preload["default.hypr.monitor-workspaces"] = assert(load(source, "@" .. filepath_workspaces))
+  else
+    hl.on("hyprland.start", function()
+      hl.exec_cmd("notify-send 'Omarchy changed monitor-workspaces.lua' 'Workspaces no longer keep their number when the lid closes; see hypr/hyprland.lua'")
+    end)
+  end
+end
+
 -- Load Omarchy defaults.
 require("default.hypr.omarchy")
 
