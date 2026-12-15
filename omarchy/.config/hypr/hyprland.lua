@@ -703,6 +703,8 @@ function fo_peek_toggle(workspace)
     if candidate.focused then monitor = candidate end
   end
   if not monitor then return end
+  -- Omarchy 4.5 numbers the Dell's workspaces from 21 when it is plugged into the laptop
+  if o.workspaces then workspace = o.workspaces.workspace_id(monitor, workspace) end
   local special = hl.get_workspace("special:peek")
   local showing = special and special.visible or false
   local origin = peek_return()
