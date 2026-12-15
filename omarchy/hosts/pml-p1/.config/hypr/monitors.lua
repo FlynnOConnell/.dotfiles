@@ -45,7 +45,7 @@ if tv_connected then
 end
 
 local function reload_for_tv(monitor)
-  local name = type(monitor) == "table" and monitor.name or tostring(monitor)
+  local name = monitor and monitor.name
   for _, output in pairs(tv_outputs) do
     if name == output then
       hl.exec_cmd("hyprctl reload")
